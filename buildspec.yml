@@ -1,0 +1,47 @@
+version: 0.2
+
+env:
+  variables:
+    S3_BUCKET: "gotreferences-frontend"
+    CF_DISTRIBUTION_ID: "E344G1BWVJPPB"
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 18
+    commands:
+      - npm ci
+      - npm install --no-audit --no-fund
+  build:
+    commands:
+      - |
+        if [ -f package.json ] && grep -q "\"next\"" package.json; then
+          echo "Detected Next.js"
+          npx next build
+          # Prefer static export if not already configured
+          if [ ! -d "out" ]; then
+            npx next export -o out
+          fi
+        else
+          echo "Assuming Create React App"
+          npm run build
+        fi
+  post_build:
+    commands:
+      - |
+        if [ -d "build" ]; then
+          OUTDIR="build"
+        elif [ -d "out" ]; then
+          OUTDIR="out"
+        else
+          echo "ERROR: No build output directory (build/ or out/) found"; exit 1
+        fi
+        echo "Deploying \ to s3://\"
+        aws s3 sync "\" "s3://\" --delete
+        echo "Invalidating CloudFront distribution \"
+        aws cloudfront create-invalidation --distribution-id "\" --paths "/*"
+
+artifacts:
+  files:
+    - "**/*"
+  base-directory: .
